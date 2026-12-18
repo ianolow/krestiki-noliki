@@ -14,9 +14,11 @@
 
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%231a1e2b'/%3E%3Ctext x='50' y='72' font-size='60' text-anchor='middle' fill='%236eb5ff' font-weight='bold'%3E%E2%9C%95%3C/text%3E%3C/svg%3E">
     <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%231a1e2b'/%3E%3Ctext x='90' y='130' font-size='110' text-anchor='middle' fill='%236eb5ff' font-weight='bold'%3E%E2%9C%95%3C/text%3E%3C/svg%3E">
-    <link rel="manifest" href='data:application/manifest+json,%7B%22name%22%3A%22Tic%20Tac%20Toe%20Bot%22%2C%22short_name%22%3A%22TicTacToe%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22orientation%22%3A%22portrait%22%2C%22background_color%22%3A%22%231a1e2b%22%2C%22theme_color%22%3A%22%231a1e2b%22%7D'>
 
     <title>Крестики-нолики | Бот</title>
+
+    <!-- Yandex Games SDK -->
+    <script src="/sdk.js"></script>
 
     <style>
         * {
@@ -139,7 +141,6 @@
             transform: scale(1.02);
         }
 
-        /* ИСПРАВЛЕНО: блок сложности всегда занимает место, но скрывается визуально */
         .difficulty-selector {
             display: grid;
             grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -253,7 +254,6 @@
             transition: 0.3s;
         }
 
-        /* ИСПРАВЛЕНО: жёсткая сетка 3x3 без расползания */
         .board {
             display: grid;
             grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -265,7 +265,6 @@
             margin: 0 auto 22px;
         }
 
-        /* ИСПРАВЛЕНО: клетка всегда 100% ячейки, размер не зависит от контента */
         .cell {
             width: 100%;
             height: 100%;
@@ -422,7 +421,6 @@
             <div class="toolbar">
                 <button class="tool-btn" id="soundBtn" title="Звук" aria-label="Звук">🔊</button>
                 <button class="tool-btn" id="fullscreenBtn" title="Полный экран" aria-label="Полный экран">⛶</button>
-                <button class="tool-btn" id="downloadBtn" title="Скачать игру" aria-label="Скачать">💾</button>
                 <button class="tool-btn hidden" id="installBtn" title="Установить" aria-label="Установить">📲</button>
             </div>
         </div>
@@ -473,6 +471,55 @@
     (function() {
         'use strict';
 
+        // ============ Yandex Games SDK ============
+        let ysdk = null;
+        let lastAdTime = 0;
+        const AD_COOLDOWN = 60000; // 60 сек между рекламами
+
+        async function initYandexSDK() {
+            try {
+                if (typeof YaGames === 'undefined') {
+                    console.warn('YaGames SDK не загружен');
+                    return;
+                }
+                ysdk = await YaGames.init();
+                console.log('Yandex SDK initialized');
+                // Сообщаем, что игра готова
+                ysdk.features?.LoadingAPI?.ready?.();
+            } catch (e) {
+                console.warn('Yandex SDK init failed:', e);
+            }
+        }
+
+        function gameplayStart() {
+            try { ysdk?.features?.GameplayAPI?.start?.(); } catch (e) {}
+        }
+
+        function gameplayStop() {
+            try { ysdk?.features?.GameplayAPI?.stop?.(); } catch (e) {}
+        }
+
+        function showInterstitialAd() {
+            if (!ysdk) return;
+            const now = Date.now();
+            if (now - lastAdTime < AD_COOLDOWN) return;
+            lastAdTime = now;
+
+            ysdk.adv.showFullscreenAdv({
+                callbacks: {
+                    onClose: (wasShown) => {
+                        if (wasShown) {
+                            console.log('Ad shown and closed');
+                        }
+                    },
+                    onError: (err) => {
+                        console.warn('Ad error:', err);
+                    }
+                }
+            });
+        }
+
+        // ============ Game State ============
         const State = {
             board: ['', '', '', '', '', '', '', '', ''],
             currentPlayer: 'X',
@@ -620,6 +667,9 @@
             clearActiveBadges();
             els.cells.forEach(c => c.classList.add('disabled'));
 
+            // Сообщаем SDK, что геймплей остановлен
+            gameplayStop();
+
             if (result) {
                 highlightWinningCells(result.line);
                 const winner = result.winner;
@@ -644,6 +694,9 @@
                 playDrawSound();
                 vibrate([50, 30, 50]);
             }
+
+            // Показываем рекламу через 1.5 секунды после завершения партии
+            setTimeout(showInterstitialAd, 1500);
         }
 
         function afterMove() {
@@ -872,6 +925,9 @@
             } else {
                 els.message.textContent = 'Ход Игрока 1 (✕)';
             }
+
+            // Сообщаем SDK о начале геймплея
+            gameplayStart();
         }
 
         function setMode(mode) {
@@ -906,22 +962,6 @@
             vibrate(15);
 
             if (State.mode === 'bot') resetGame();
-        }
-
-        function downloadGame() {
-            els.toast.classList.remove('show');
-            const html = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
-            const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = 'tic-tac-toe-bot.html';
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            setTimeout(() => URL.revokeObjectURL(url), 2000);
-            showToast('💾 Файл сохраняется...');
-            vibrate(20);
         }
 
         function toggleFullscreen() {
@@ -960,10 +1000,18 @@
             }
         });
 
+        // Пауза геймплея при переключении вкладки
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) {
+                gameplayStop();
+            } else if (State.gameActive) {
+                gameplayStart();
+            }
+        });
+
         function init() {
             els.boardEl.addEventListener('click', handleCellClick);
             els.resetBtn.addEventListener('click', () => { resetGame(); vibrate(20); });
-            document.getElementById('downloadBtn').addEventListener('click', downloadGame);
             document.getElementById('fullscreenBtn').addEventListener('click', () => {
                 toggleFullscreen();
                 vibrate(15);
@@ -989,6 +1037,9 @@
             });
 
             resetGame();
+
+            // Инициализируем SDK после старта игры
+            initYandexSDK();
         }
 
         init();
