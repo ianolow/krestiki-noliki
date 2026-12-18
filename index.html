@@ -1,7 +1,6 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="ru">
 <head>
-    <bridge.send("VKWebAppInit")>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#1a1e2b">
@@ -29,7 +28,11 @@
             -webkit-tap-highlight-color: transparent;
         }
 
-        html, body { height: 100%; }
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+        }
 
         body {
             background: linear-gradient(145deg, #1a1e2b 0%, #2d3447 100%);
@@ -41,7 +44,6 @@
             font-family: 'Segoe UI', Roboto, system-ui, -apple-system, sans-serif;
             padding: calc(12px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));
             touch-action: manipulation;
-            overflow: hidden;
         }
 
         .game-container {
@@ -54,10 +56,11 @@
             border: 1px solid rgba(255, 255, 255, 0.08);
             width: 100%;
             max-width: 480px;
+            min-width: 0;
+            flex-shrink: 0;
             position: relative;
         }
 
-        /* Верхняя панель */
         .top-bar {
             display: flex;
             justify-content: space-between;
@@ -106,7 +109,6 @@
         .tool-btn.hidden { display: none; }
         .tool-btn.muted { opacity: 0.35; }
 
-        /* Переключатель режима игры */
         .mode-tabs {
             display: flex;
             gap: 6px;
@@ -137,16 +139,23 @@
             transform: scale(1.02);
         }
 
-        /* Выбор сложности */
+        /* ИСПРАВЛЕНО: блок сложности всегда занимает место, но скрывается визуально */
         .difficulty-selector {
-            display: none;
-            grid-template-columns: repeat(4, 1fr);
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
             gap: 6px;
             margin-bottom: 14px;
-            animation: fadeSlideIn 0.3s ease;
+            visibility: hidden;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.25s ease, visibility 0.25s ease;
         }
 
-        .difficulty-selector.active { display: grid; }
+        .difficulty-selector.active {
+            visibility: visible;
+            opacity: 1;
+            pointer-events: auto;
+        }
 
         .diff-btn {
             padding: 9px 4px;
@@ -160,6 +169,7 @@
             transition: all 0.25s ease;
             text-align: center;
             line-height: 1.2;
+            min-width: 0;
         }
 
         .diff-btn:hover { background: rgba(255, 255, 255, 0.1); color: #ccd6ee; }
@@ -177,12 +187,6 @@
             box-shadow: 0 0 20px rgba(255, 215, 100, 0.5);
         }
 
-        @keyframes fadeSlideIn {
-            from { opacity: 0; transform: translateY(-10px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
-
-        /* Панель игроков */
         .status-panel {
             display: flex;
             align-items: center;
@@ -204,6 +208,7 @@
             opacity: 0.5;
             transform: scale(0.95);
             flex: 1;
+            min-width: 0;
             justify-content: center;
         }
 
@@ -221,6 +226,7 @@
             font-size: 1.7rem;
             font-weight: 700;
             transition: 0.3s;
+            flex-shrink: 0;
         }
 
         .mark.x-mark { color: #6eb5ff; }
@@ -236,7 +242,6 @@
             text-overflow: ellipsis;
         }
 
-        /* Сообщение */
         .message {
             text-align: center;
             color: #ffd764;
@@ -248,34 +253,42 @@
             transition: 0.3s;
         }
 
-        /* Поле */
+        /* ИСПРАВЛЕНО: жёсткая сетка 3x3 без расползания */
         .board {
             display: grid;
-            grid-template-columns: repeat(3, 1fr);
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            grid-template-rows: repeat(3, minmax(0, 1fr));
             gap: 14px;
-            aspect-ratio: 1 / 1;
             width: 100%;
-            max-width: 360px;
+            max-width: 340px;
+            aspect-ratio: 1 / 1;
             margin: 0 auto 22px;
         }
 
+        /* ИСПРАВЛЕНО: клетка всегда 100% ячейки, размер не зависит от контента */
         .cell {
+            width: 100%;
+            height: 100%;
+            min-width: 0;
+            min-height: 0;
             background: rgba(20, 28, 45, 0.8);
             border-radius: 24px;
             box-shadow: 0 10px 0 #0b0f17, 0 8px 18px rgba(0, 0, 0, 0.5);
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 4.5rem;
+            font-size: clamp(2.6rem, 11vw, 4.2rem);
             font-weight: 700;
+            line-height: 1;
             cursor: pointer;
-            transition: all 0.12s ease;
+            transition: background 0.12s ease, box-shadow 0.12s ease, border-color 0.12s ease;
             border: 1px solid rgba(255, 255, 255, 0.06);
             transform: translateY(-4px);
             color: white;
             text-shadow: 0 4px 10px rgba(0, 0, 0, 0.6);
             will-change: transform;
             animation: cellAppear 0.3s ease backwards;
+            overflow: hidden;
         }
 
         .cell:nth-child(1) { animation-delay: 0.02s; }
@@ -319,8 +332,7 @@
         }
 
         @keyframes markPop {
-            0% { transform: scale(0.3) translateY(-4px); opacity: 0.5; }
-            80% { transform: scale(1.1) translateY(-4px); }
+            0%   { transform: scale(0.85) translateY(-4px); opacity: 0.5; }
             100% { transform: scale(1) translateY(-4px); }
         }
 
@@ -336,15 +348,6 @@
         }
 
         .cell.disabled { cursor: default; pointer-events: none; }
-
-        .cell.thinking {
-            animation: thinkingPulse 0.8s infinite ease-in-out;
-        }
-
-        @keyframes thinkingPulse {
-            0%, 100% { box-shadow: 0 10px 0 #0b0f17, 0 0 0 rgba(255, 215, 100, 0); }
-            50% { box-shadow: 0 10px 0 #0b0f17, 0 0 20px rgba(255, 215, 100, 0.6); }
-        }
 
         .reset-btn {
             display: block;
@@ -373,7 +376,6 @@
 
         .reset-btn:active { transform: scale(0.97); }
 
-        /* Тосты */
         .toast {
             position: fixed;
             bottom: calc(24px + env(safe-area-inset-bottom));
@@ -402,7 +404,7 @@
         @media (max-width: 420px) {
             .game-container { padding: 14px 14px 24px; border-radius: 32px; }
             .board { gap: 10px; }
-            .cell { font-size: 3.6rem; border-radius: 18px; }
+            .cell { font-size: clamp(2.2rem, 10vw, 3.4rem); border-radius: 18px; }
             .player-badge { padding: 7px 12px; gap: 8px; }
             .player-badge .mark { font-size: 1.4rem; }
             .player-name { font-size: 0.85rem; }
@@ -425,13 +427,11 @@
             </div>
         </div>
 
-        <!-- Выбор режима -->
         <div class="mode-tabs">
             <button class="mode-tab active" data-mode="bot">🤖 С ботом</button>
             <button class="mode-tab" data-mode="friend">👥 На двоих</button>
         </div>
 
-        <!-- Выбор сложности -->
         <div class="difficulty-selector active" id="difficultySelector">
             <button class="diff-btn" data-diff="easy">😊 Лёгкий</button>
             <button class="diff-btn active" data-diff="medium">😐 Средний</button>
@@ -473,17 +473,15 @@
     (function() {
         'use strict';
 
-        // ============ СОСТОЯНИЕ ============
         const State = {
             board: ['', '', '', '', '', '', '', '', ''],
             currentPlayer: 'X',
             gameActive: true,
-            mode: 'bot',          // 'bot' | 'friend'
-            difficulty: 'medium', // 'easy' | 'medium' | 'hard' | 'legendary'
+            mode: 'bot',
+            difficulty: 'medium',
             botThinking: false,
         };
 
-        // ============ DOM ============
         const els = {
             boardEl: document.getElementById('board'),
             cells: document.querySelectorAll('.cell'),
@@ -506,7 +504,6 @@
         ];
         const SYMBOLS = { 'X': '✕', 'O': '◯' };
 
-        // ============ ЗВУК ============
         let soundEnabled = true;
         let audioCtx = null;
 
@@ -568,7 +565,6 @@
             }
         }
 
-        // ============ ТОСТЫ ============
         let toastTimeout;
         function showToast(text) {
             els.toast.textContent = text;
@@ -577,7 +573,6 @@
             toastTimeout = setTimeout(() => els.toast.classList.remove('show'), 2600);
         }
 
-        // ============ ИГРОВАЯ ЛОГИКА ============
         function updateActivePlayerBadge() {
             if (!State.gameActive) return;
             if (State.currentPlayer === 'X') {
@@ -679,7 +674,6 @@
             if (!State.gameActive || State.botThinking) return;
             if (State.board[index] !== '') return;
 
-            // В режиме с ботом человек ходит только за X
             if (State.mode === 'bot' && State.currentPlayer !== 'X') return;
 
             placeMark(index, State.currentPlayer);
@@ -688,14 +682,12 @@
             afterMove();
         }
 
-        // ============ БОТ ============
         function getEmptyCells(board) {
             const empty = [];
             for (let i = 0; i < 9; i++) if (board[i] === '') empty.push(i);
             return empty;
         }
 
-        // Проверить, может ли игрок выиграть следующим ходом
         function findWinningMove(board, player) {
             for (let pattern of WIN_PATTERNS) {
                 const [a, b, c] = pattern;
@@ -715,7 +707,6 @@
             return arr[Math.floor(Math.random() * arr.length)];
         }
 
-        // Минимакс с альфа-бета отсечением. Возвращает оценку позиции.
         function minimax(board, depth, isMaximizing, alpha, beta, botPlayer, humanPlayer) {
             const result = checkWinnerOnBoard(board);
             if (result === botPlayer) return 10 - depth;
@@ -761,7 +752,6 @@
             return null;
         }
 
-        // Оптимальный ход через минимакс
         function getBestMove(board, botPlayer, humanPlayer) {
             let bestScore = -Infinity;
             let bestMove = -1;
@@ -781,7 +771,6 @@
             return bestMove;
         }
 
-        // Выбор хода бота в зависимости от сложности
         function chooseBotMove() {
             const board = State.board;
             const empty = getEmptyCells(board);
@@ -791,44 +780,34 @@
             const human = 'X';
             const diff = State.difficulty;
 
-            // ---- ЛЁГКИЙ: 85% случайных ходов, 15% умных ----
             if (diff === 'easy') {
                 if (Math.random() < 0.85) return randomChoice(empty);
-                // немного умного: блокировка или центр
                 const block = findWinningMove(board, human);
                 if (block !== -1 && Math.random() < 0.5) return block;
                 return randomChoice(empty);
             }
 
-            // ---- СРЕДНИЙ: блокирует и выигрывает, но не идеален ----
             if (diff === 'medium') {
-                // 1. Выиграть, если можно
                 const win = findWinningMove(board, bot);
                 if (win !== -1) return win;
-                // 2. Заблокировать игрока
                 const block = findWinningMove(board, human);
                 if (block !== -1) return block;
-                // 3. Иначе — случайно (с небольшим предпочтением центра/углов)
                 if (board[4] === '' && Math.random() < 0.4) return 4;
                 const corners = [0, 2, 6, 8].filter(i => board[i] === '');
                 if (corners.length && Math.random() < 0.3) return randomChoice(corners);
                 return randomChoice(empty);
             }
 
-            // ---- ТЯЖЁЛЫЙ: минимакс, но с 10% ошибок ----
             if (diff === 'hard') {
                 if (Math.random() < 0.10) {
-                    // сознательная ошибка
                     const block = findWinningMove(board, human);
                     const win = findWinningMove(board, bot);
-                    // не выигрывает и не блокирует
                     const candidates = empty.filter(i => i !== win && i !== block);
                     if (candidates.length) return randomChoice(candidates);
                 }
                 return getBestMove(board, bot, human);
             }
 
-            // ---- ЛЕГЕНДАРНЫЙ: идеальный минимакс без ошибок ----
             if (diff === 'legendary') {
                 return getBestMove(board, bot, human);
             }
@@ -841,14 +820,12 @@
             State.botThinking = true;
             els.cells.forEach(c => c.classList.add('disabled'));
 
-            // Разная "скорость думания" для разных сложностей
             const delays = { easy: 400, medium: 500, hard: 600, legendary: 750 };
             const delay = delays[State.difficulty] || 500;
 
             setTimeout(() => {
                 if (!State.gameActive) { State.botThinking = false; return; }
 
-                // Подсветка "думающей" клетки — необязательный визуальный эффект
                 const move = chooseBotMove();
 
                 if (move === -1) {
@@ -862,9 +839,7 @@
                 vibrate(20);
                 State.botThinking = false;
 
-                // Обновляем disabled в зависимости от состояния
                 if (State.gameActive) {
-                    // снимаем disabled у пустых, оставляем у занятых
                     els.cells.forEach((c, i) => {
                         if (State.board[i] !== '') c.classList.add('disabled');
                         else c.classList.remove('disabled');
@@ -875,7 +850,6 @@
             }, delay);
         }
 
-        // ============ СБРОС ============
         function resetGame() {
             State.board = ['', '', '', '', '', '', '', '', ''];
             State.currentPlayer = 'X';
@@ -900,7 +874,6 @@
             }
         }
 
-        // ============ ПЕРЕКЛЮЧЕНИЕ РЕЖИМА ============
         function setMode(mode) {
             State.mode = mode;
             els.modeTabs.forEach(t => t.classList.toggle('active', t.dataset.mode === mode));
@@ -919,7 +892,6 @@
             vibrate(20);
         }
 
-        // ============ ПЕРЕКЛЮЧЕНИЕ СЛОЖНОСТИ ============
         function setDifficulty(diff) {
             State.difficulty = diff;
             els.diffBtns.forEach(b => b.classList.toggle('active', b.dataset.diff === diff));
@@ -933,11 +905,9 @@
             showToast(`Сложность: ${names[diff]}`);
             vibrate(15);
 
-            // Перезапуск игры при смене сложности
             if (State.mode === 'bot') resetGame();
         }
 
-        // ============ СКАЧИВАНИЕ ============
         function downloadGame() {
             els.toast.classList.remove('show');
             const html = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
@@ -954,7 +924,6 @@
             vibrate(20);
         }
 
-        // ============ ПОЛНЫЙ ЭКРАН ============
         function toggleFullscreen() {
             if (!document.fullscreenElement && !document.webkitFullscreenElement) {
                 const el = document.documentElement;
@@ -970,7 +939,6 @@
             }
         }
 
-        // ============ УСТАНОВКА (PWA) ============
         let deferredPrompt = null;
         const installBtn = document.getElementById('installBtn');
 
@@ -992,7 +960,6 @@
             }
         });
 
-        // ============ ИНИЦИАЛИЗАЦИЯ ============
         function init() {
             els.boardEl.addEventListener('click', handleCellClick);
             els.resetBtn.addEventListener('click', () => { resetGame(); vibrate(20); });
@@ -1003,7 +970,6 @@
             });
             els.boardEl.addEventListener('contextmenu', (e) => e.preventDefault());
 
-            // Звук
             const soundBtn = document.getElementById('soundBtn');
             soundBtn.addEventListener('click', () => {
                 soundEnabled = !soundEnabled;
@@ -1014,12 +980,10 @@
                 showToast(soundEnabled ? 'Звук включён' : 'Звук выключен');
             });
 
-            // Режимы
             els.modeTabs.forEach(tab => {
                 tab.addEventListener('click', () => setMode(tab.dataset.mode));
             });
 
-            // Сложность
             els.diffBtns.forEach(btn => {
                 btn.addEventListener('click', () => setDifficulty(btn.dataset.diff));
             });
